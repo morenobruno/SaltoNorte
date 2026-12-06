@@ -12,6 +12,13 @@
         public Espacio? Padre { get; private set; }
         public IReadOnlyCollection<Espacio> Partes => _partes.AsReadOnly();
 
+
+        private Espacio()
+        {
+            Nombre = string.Empty;
+            Tipo = null!;
+        }
+
         public Espacio(string nombre, int capacidad, TipoEspacio tipo,
             Espacio? padre = null)
         {

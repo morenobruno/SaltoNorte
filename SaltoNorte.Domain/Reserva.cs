@@ -14,6 +14,13 @@
         public decimal ImporteReintegrado { get; private set; }
         public decimal ImporteNeto => ImporteCobrado - ImporteReintegrado;
 
+
+        private Reserva()
+        {
+            Socio = null!;
+            Espacio = null!;
+        }
+
         private Reserva(Socio socio, Espacio espacio, DateTimeOffset inicio,
             DateTimeOffset fin, DateTimeOffset ahora, decimal importe)
         {
