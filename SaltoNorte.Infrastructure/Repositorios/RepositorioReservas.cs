@@ -1,0 +1,40 @@
+﻿using Microsoft.EntityFrameworkCore;
+using SaltoNorte.Domain;
+using SaltoNorte.Domain.Repositories;
+using SaltoNorte.Infrastructure.BaseDeDatos;
+
+namespace SaltoNorte.Infrastructure.Repositorios
+{
+    public class RepositorioReservas : IRepositorioReservas
+    {
+        private readonly AppDbContext _contexto;
+
+        public RepositorioReservas(AppDbContext contexto)
+        {
+            _contexto = contexto;
+        }
+
+        public Reserva? ObtenerPorId(int reservaId)
+        {
+            return _contexto.Reservas
+                .AsTracking()
+                .Include(reserva => reserva.Socio)
+                .Include(reserva => reserva.Espacio)
+                    .ThenInclude(espacio => espacio.Tipo)
+                .SingleOrDefault(reserva => reserva.Id == reservaId);
+        }
+
+        public void GuardarCambios(Reserva reserva)
+        {
+            ArgumentNullException.ThrowIfNull(reserva);
+
+            if (_contexto.Entry(reserva).State == EntityState.Detached)
+            {
+                throw new InvalidOperationException(
+                    "La reserva debe obtenerse con este contexto antes de guardarla.");
+            }
+
+            _contexto.SaveChanges();
+        }
+    }
+}

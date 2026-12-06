@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SaltoNorte.Infrastructure.BaseDeDatos;
+using SaltoNorte.Domain.Repositories;
+using SaltoNorte.Infrastructure.Repositorios;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,7 +11,7 @@ var cadenaConexion = builder.Configuration.GetConnectionString("SaltoNorte")
 
 builder.Services.AddDbContext<AppDbContext>(opciones =>
     opciones.UseSqlServer(cadenaConexion));
-
+builder.Services.AddScoped<IRepositorioReservas, RepositorioReservas>();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
