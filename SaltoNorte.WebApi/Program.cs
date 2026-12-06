@@ -42,6 +42,11 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    app.UseSwaggerUI(opciones =>
+    {
+        opciones.SwaggerEndpoint("/openapi/v1.json", "SaltoNorte API");
+    });
 }
 
 app.UseHttpsRedirection();

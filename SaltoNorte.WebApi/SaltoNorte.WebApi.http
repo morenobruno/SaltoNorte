@@ -4,3 +4,7 @@ GET {{SaltoNorte.WebApi_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+###
+
+POST https://localhost:7112/api/reservas/999999/confirmar-pago
