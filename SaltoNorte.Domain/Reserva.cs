@@ -37,16 +37,11 @@
                 throw new InvalidOperationException("El espacio está fuera de servicio.");
             }
 
-            TimeSpan duracion = fin - inicio;
-            if (duracion < TimeSpan.FromHours(1) || duracion > TimeSpan.FromHours(3))
-            {
-                throw new InvalidOperationException("La reserva debe durar entre una y tres horas.");
-            }
-
-            if (inicio - ahora < TimeSpan.FromHours(2))
+            if (!EsFranjaValida(inicio, fin, ahora))
             {
                 throw new InvalidOperationException(
-                    "La reserva requiere al menos dos horas de anticipación.");
+                    "La reserva debe durar entre una y tres horas " +
+                    "y solicitarse con al menos dos horas de anticipación.");
             }
 
             if (importe < 0)
@@ -57,6 +52,17 @@
 
             return new Reserva(socio, espacio, inicio, fin, ahora, importe);
         }
+
+        internal static bool EsFranjaValida(DateTimeOffset inicio,
+            DateTimeOffset fin, DateTimeOffset ahora)
+        {
+            TimeSpan duracion = fin - inicio;
+
+            return duracion >= TimeSpan.FromHours(1)
+                && duracion <= TimeSpan.FromHours(3)
+                && inicio - ahora >= TimeSpan.FromHours(2);
+        }
+
         public void ActualizarEstadoTemporal(DateTimeOffset ahora)
         {
             if (Estado == EstadoReserva.PendienteDePago &&
@@ -124,6 +130,25 @@
 
             ImporteReintegrado = reintegro;
             Estado = EstadoReserva.Cancelada;
+        }
+
+        public bool BloqueaFranja(DateTimeOffset inicio, DateTimeOffset fin,
+            DateTimeOffset ahora)
+        {
+            if (fin <= inicio)
+            {
+                throw new ArgumentException(
+                    "El fin de la franja debe ser posterior al inicio.", nameof(fin));
+            }
+
+            ActualizarEstadoTemporal(ahora);
+
+            bool estaVigente = Estado == EstadoReserva.PendienteDePago ||
+                               Estado == EstadoReserva.Confirmada;
+
+            bool haySuperposicion = InicioUtc < fin && inicio < FinUtc;
+
+            return estaVigente && haySuperposicion;
         }
     }
 }
