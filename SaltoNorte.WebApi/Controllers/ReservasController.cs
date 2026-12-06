@@ -16,6 +16,57 @@ namespace SaltoNorte.WebApi.Controllers
             _confirmarPago = confirmarPago;
         }
 
+        [HttpPost("{reservaId:int}/cancelar")]
+        [Authorize(Roles = nameof(RolUsuario.Socio))]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+        public IActionResult Cancelar(
+            int reservaId,
+            [FromServices] CancelarReservaPropia cancelarReserva,
+            [FromServices] IConfiguration configuracion)
+        {
+            string? socioIdDelToken = User.FindFirst("socioId")?.Value;
+
+            if (!int.TryParse(socioIdDelToken, out int socioId) || socioId <= 0)
+            {
+                return Forbid();
+            }
+
+            decimal? porcentaje = configuracion.GetValue<decimal?>(
+                "Reservas:PorcentajeReintegroTardio");
+
+            if (porcentaje is null or < 0m or > 100m)
+            {
+                return Problem(
+                    statusCode: StatusCodes.Status500InternalServerError,
+                    title: "La configuración del reintegro es inválida.");
+            }
+
+            try
+            {
+                cancelarReserva.Ejecutar(
+                    reservaId, socioId, DateTimeOffset.UtcNow, porcentaje.Value);
+
+                return NoContent();
+            }
+            catch (KeyNotFoundException)
+            {
+                return Problem(
+                    statusCode: StatusCodes.Status404NotFound,
+                    title: "Reserva no encontrada");
+            }
+            catch (InvalidOperationException error)
+            {
+                return Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    title: "No se pudo cancelar la reserva",
+                    detail: error.Message);
+            }
+        }
+
         [HttpPost("{reservaId:int}/confirmar-pago")]
         [Authorize(Roles = nameof(RolUsuario.Administrador))]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
