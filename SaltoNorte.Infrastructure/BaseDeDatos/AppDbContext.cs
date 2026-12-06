@@ -14,14 +14,33 @@ namespace SaltoNorte.Infrastructure.BaseDeDatos
         public DbSet<TipoEspacio> TiposEspacio => Set<TipoEspacio>();
         public DbSet<Espacio> Espacios => Set<Espacio>();
         public DbSet<Reserva> Reservas => Set<Reserva>();
+        public DbSet<CuentaUsuario> CuentasUsuario => Set<CuentaUsuario>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
+            var cuenta = modelBuilder.Entity<CuentaUsuario>();
+
+            cuenta.Property(c => c.NombreUsuario)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            cuenta.HasIndex(c => c.NombreUsuario)
+                .IsUnique();
+
+            cuenta.Property(c => c.PasswordHash)
+                .IsRequired();
+
+            cuenta.HasOne<Socio>()
+                .WithMany()
+                .HasForeignKey(c => c.SocioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             var tipoEspacio = modelBuilder.Entity<TipoEspacio>();
 
             tipoEspacio.HasKey(tipo => tipo.Nombre);
+
             tipoEspacio.Property(tipo => tipo.TarifaPorHora)
                 .HasPrecision(18, 2);
 

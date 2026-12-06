@@ -22,6 +22,39 @@ namespace SaltoNorte.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("SaltoNorte.Domain.CuentaUsuario", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("NombreUsuario")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Rol")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SocioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NombreUsuario")
+                        .IsUnique();
+
+                    b.HasIndex("SocioId");
+
+                    b.ToTable("CuentasUsuario");
+                });
+
             modelBuilder.Entity("SaltoNorte.Domain.Espacio", b =>
                 {
                     b.Property<int>("Id")
@@ -142,6 +175,14 @@ namespace SaltoNorte.Infrastructure.Migrations
                     b.HasKey("Nombre");
 
                     b.ToTable("TiposEspacio");
+                });
+
+            modelBuilder.Entity("SaltoNorte.Domain.CuentaUsuario", b =>
+                {
+                    b.HasOne("SaltoNorte.Domain.Socio", null)
+                        .WithMany()
+                        .HasForeignKey("SocioId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("SaltoNorte.Domain.Espacio", b =>

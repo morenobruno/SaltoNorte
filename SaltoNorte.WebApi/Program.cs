@@ -1,8 +1,12 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using SaltoNorte.Application;
+using SaltoNorte.Domain;
 using SaltoNorte.Domain.Repositories;
 using SaltoNorte.Infrastructure.BaseDeDatos;
 using SaltoNorte.Infrastructure.Repositorios;
+using SaltoNorte.WebApi;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,8 +18,11 @@ builder.Services.AddDbContext<AppDbContext>(opciones =>
     opciones.UseSqlServer(cadenaConexion));
 
 builder.Services.AddScoped<IRepositorioReservas, RepositorioReservas>();
-
+builder.Services.AddScoped<IRepositorioCuentasUsuario, RepositorioCuentasUsuario>();
 builder.Services.AddScoped<IRepositorioEspacios, RepositorioEspacios>();
+
+builder.Services.AddScoped<IPasswordHasher<CuentaUsuario>, PasswordHasher<CuentaUsuario>>();
+builder.Services.AddScoped<ValidarCredenciales>();
 builder.Services.AddScoped<ConsultarEspacios>();
 
 builder.Services.AddScoped<PublicadorEventosReserva>(servicios =>
@@ -33,11 +40,50 @@ builder.Services.AddScoped<PublicadorEventosReserva>(servicios =>
 builder.Services.AddScoped<ConfirmarPagoReserva>();
 builder.Services.AddScoped<CancelarReservaPropia>();
 
+var claveConfigurada = builder.Configuration["Jwt:Clave"]
+    ?? throw new InvalidOperationException("Falta configurar Jwt:Clave.");
+
+var claveJwt = new SymmetricSecurityKey(
+    Convert.FromBase64String(claveConfigurada));
+
+builder.Services.AddSingleton(new EmisorJwt(claveJwt));
+
+builder.Services
+    .AddAuthentication("SaltoNorteJwt")
+    .AddJwtBearer("SaltoNorteJwt", opciones =>
+    {
+        opciones.MapInboundClaims = false;
+
+        opciones.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = claveJwt,
+            ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
+
+            ValidateIssuer = true,
+            ValidIssuer = EmisorJwt.Emisor,
+
+            ValidateAudience = true,
+            ValidAudience = EmisorJwt.Audiencia,
+
+            ValidateLifetime = true,
+            NameClaimType = "name",
+            RoleClaimType = "role"
+        };
+    });
+
+builder.Services.AddAuthorization();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
+
+if (args.Contains("--cargar-cuentas-demo"))
+{
+    await CargaCuentasDemo.EjecutarAsync(app.Services);
+    return;
+}
 
 if (app.Environment.IsDevelopment())
 {
@@ -50,6 +96,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
