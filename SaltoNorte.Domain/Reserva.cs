@@ -10,7 +10,9 @@
         public DateTimeOffset FinUtc { get; private set; }
         public EstadoReserva Estado { get; private set; }
         public decimal ImporteAcordado { get; private set; }
+        public decimal ImporteCobrado { get; private set; }
         public decimal ImporteReintegrado { get; private set; }
+        public decimal ImporteNeto => ImporteCobrado - ImporteReintegrado;
 
         private Reserva(Socio socio, Espacio espacio, DateTimeOffset inicio,
             DateTimeOffset fin, DateTimeOffset ahora, decimal importe)
@@ -92,6 +94,7 @@
                     "Solo se puede confirmar el pago de una reserva pendiente.");
             }
 
+            ImporteCobrado = ImporteAcordado;
             Estado = EstadoReserva.Confirmada;
         }
 
