@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="SaltoNorte.Application.Tests/SaltoNorte.Application.Tests.csproj" />
   <Project Path="SaltoNorte.Application/SaltoNorte.Application.csproj" />
   <Project Path="SaltoNorte.Domain.Tests/SaltoNorte.Domain.Tests.csproj" />
   <Project Path="SaltoNorte.Domain/SaltoNorte.Domain.csproj" />
