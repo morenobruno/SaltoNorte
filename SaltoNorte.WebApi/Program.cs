@@ -7,6 +7,8 @@ using SaltoNorte.Domain.Repositories;
 using SaltoNorte.Infrastructure.BaseDeDatos;
 using SaltoNorte.Infrastructure.Repositorios;
 using SaltoNorte.WebApi;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -74,7 +76,45 @@ builder.Services
 
 builder.Services.AddAuthorization();
 builder.Services.AddControllers();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(opciones =>
+{
+    const string esquema = "SaltoNorteJwt";
+
+    opciones.AddDocumentTransformer((documento, contexto, cancelacion) =>
+    {
+        documento.Components ??= new OpenApiComponents();
+        documento.Components.SecuritySchemes ??=
+            new Dictionary<string, IOpenApiSecurityScheme>();
+
+        documento.Components.SecuritySchemes[esquema] = new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            Description = "Pegá el valor de accessToken obtenido en el login."
+        };
+
+        return Task.CompletedTask;
+    });
+
+    opciones.AddOperationTransformer((operacion, contexto, cancelacion) =>
+    {
+        var metadatos = contexto.Description.ActionDescriptor.EndpointMetadata;
+
+        if (metadatos.OfType<IAuthorizeData>().Any() &&
+            !metadatos.OfType<IAllowAnonymous>().Any())
+        {
+            operacion.Security ??= [];
+            operacion.Security.Add(new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference(esquema, contexto.Document)] = []
+            });
+        }
+
+        return Task.CompletedTask;
+    });
+});
+
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();

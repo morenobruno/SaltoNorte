@@ -1,5 +1,7 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using SaltoNorte.Application;
+using SaltoNorte.Domain;
 
 namespace SaltoNorte.WebApi.Controllers
 {
@@ -15,6 +17,12 @@ namespace SaltoNorte.WebApi.Controllers
         }
 
         [HttpPost("{reservaId:int}/confirmar-pago")]
+        [Authorize(Roles = nameof(RolUsuario.Administrador))]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
         public IActionResult ConfirmarPago(int reservaId)
         {
             try
