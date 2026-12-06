@@ -1,3 +1,6 @@
 <Solution>
+  <Project Path="SaltoNorte.Application/SaltoNorte.Application.csproj" />
   <Project Path="SaltoNorte.Domain/SaltoNorte.Domain.csproj" />
+  <Project Path="SaltoNorte.Infrastructure/SaltoNorte.Infrastructure.csproj" />
+  <Project Path="SaltoNorte.WebApi/SaltoNorte.WebApi.csproj" />
 </Solution>

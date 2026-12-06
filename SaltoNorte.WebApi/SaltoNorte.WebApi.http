@@ -1,0 +1,6 @@
+@SaltoNorte.WebApi_HostAddress = http://localhost:5076
+
+GET {{SaltoNorte.WebApi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
