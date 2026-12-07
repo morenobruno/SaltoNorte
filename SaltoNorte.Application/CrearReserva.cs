@@ -2,19 +2,6 @@
 
 namespace SaltoNorte.Application
 {
-    public record SolicitudCrearReserva(
-        int EspacioId,
-        DateTimeOffset Inicio,
-        DateTimeOffset Fin);
-
-    public record ReservaCreadaDto(
-        int Id,
-        int EspacioId,
-        DateTimeOffset InicioUtc,
-        DateTimeOffset FinUtc,
-        string Estado,
-        decimal ImporteAcordado);
-
     public class CrearReserva
     {
         private readonly IAltaReserva _alta;

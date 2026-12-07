@@ -2,8 +2,6 @@
 
 namespace SaltoNorte.Application
 {
-    public record MorosidadSocioDto(int SocioId, bool Moroso);
-
     public class ActualizarMorosidadSocio
     {
         private readonly IRepositorioSocios _repositorio;

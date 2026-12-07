@@ -1,0 +1,39 @@
+Arquitectura y patrones de Salto Norte
+
+Cómo está organizada la aplicación
+
+La solución está dividida en cuatro proyectos y sigue una arquitectura en cebolla. Una forma de entender esa división es seguir lo que pasa cuando un socio quiere reservar una cancha.
+
+El pedido llega a `SaltoNorte.WebApi`. Ahí, `AltaReservasController` obtiene el identificador del socio a partir de su sesión y llama al caso de uso `CrearReserva`, que está en `SaltoNorte.Application`. El caso de uso comprueba, entre otras cosas, que la reserva dure entre una y tres horas.
+
+Para decidir si la cancha está disponible interviene `ServicioDeReservas`, que pertenece a `SaltoNorte.Domain`. Es ahí donde se aplica una regla propia del complejo: si alguien reservó la cancha completa, ninguna de sus dos mitades puede reservarse en esa misma franja. La regla también funciona en el otro sentido. Si una mitad está ocupada, la cancha completa deja de estar disponible, aunque la otra mitad siga libre.
+
+La parte que trabaja con SQL Server está en `SaltoNorte.Infrastructure`. El caso de uso accede a ella a través de `IAltaReserva`. En `Program.cs` se indica que la implementación de ese contrato es `AltaReservaSql`. Esta clase abre una transacción, consulta las reservas relacionadas y guarda la nueva reserva si está disponible.
+
+Esta separación permite, por ejemplo, probar la regla de la cancha completa y sus mitades directamente en el dominio. Para comprobar qué pasa cuando dos socios intentan reservar al mismo tiempo, sí se hace una prueba con SQL Server, porque en ese caso también importa cómo se guarda la reserva.
+
+## Strategy para calcular el precio
+
+El precio de una reserva parte de una cuenta sencilla: la tarifa por hora del tipo de espacio multiplicada por la cantidad de horas. Lo que cambia de una reserva a otra son los ajustes. Puede corresponder un recargo por alta demanda, un descuento por la categoría del socio o una promoción.
+
+Para resolverlo se usó el patrón Strategy. Cada regla de precio implementa `ReglaPrecio` y define su propia forma de ajustar el importe. `CalculadorPrecio` aplica las reglas en orden y le pasa a cada una el resultado de la anterior. Así, si cambia el descuento de una categoría, se puede revisar esa regla sin tocar el cálculo de las horas.
+
+Para las promociones se tomó una decisión concreta: cuando coinciden dos, el socio recibe la que le deja el precio más bajo. Por ejemplo, si el importe llega a 1.000 y una promoción lo deja en 900 y otra en 800, se cobran 800. `MejorPromocion` compara ambas sobre los mismos 1.000. Así se evita que el precio dependa de cuál se evaluó primero.
+
+## Observer para avisarle al socio
+
+Cuando un socio confirma el pago o cancela una reserva, hay dos tareas que deben ocurrir en cierto orden. Primero se guarda el cambio. Una vez guardado, se publica el evento `ReservaConfirmada` o `ReservaCancelada`. El orden importa: si falla el guardado, el socio podría recibir un correo diciendo que su reserva está confirmada cuando en realidad sigue pendiente.
+
+Para enviar esos avisos se usó Observer. `PublicadorEventosReserva` comunica el evento a los observadores suscritos. Uno de ellos es `AvisadorReservaPorCorreo`, que busca los datos del socio y envía el mensaje que corresponde.
+
+Si falla el envío del correo después de guardar una confirmación, la reserva sigue confirmada. El publicador registra el error y continúa con los demás observadores. Si más adelante el complejo incorpora otro medio de aviso, puede agregar un observador que reciba los mismos eventos.
+
+## Template Method para el informe de ocupación
+
+El informe de ocupación se puede consultar en texto o en una planilla CSV. En ambos formatos, las horas reservadas y la recaudación tienen que coincidir. Por eso comparten el mismo cálculo.
+
+Se usó el patrón Template Method en la clase `Informe`. Su método `Generar` comprueba que el período sea válido y establece cuatro pasos: reunir los datos, agruparlos, calcular los totales y presentar el resultado.
+
+`InformeOcupacion` se encarga de los cálculos comunes. Toma las reservas que coinciden con el período consultado y resume la información por espacio y por tipo de espacio. Por ejemplo, si una reserva va de 18:00 a 20:00 y el período del informe termina a las 19:00, para la ocupación de ese período se cuenta una hora.
+
+La diferencia entre las dos salidas aparece al final. `InformeOcupacionTexto` presenta el resumen en texto y `InformeOcupacionPlanilla` escribe los datos en un CSV. De esa manera, quien consulta el informe en pantalla y quien abre la planilla obtiene los mismos totales.

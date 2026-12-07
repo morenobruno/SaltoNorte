@@ -2,10 +2,6 @@
 
 namespace SaltoNorte.Application
 {
-    public record FranjaDisponibleDto(
-        DateTimeOffset Desde,
-        DateTimeOffset Hasta);
-
     public class ConsultarDisponibilidad
     {
         private static readonly TimeZoneInfo ZonaDelComplejo =

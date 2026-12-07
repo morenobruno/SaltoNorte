@@ -4,12 +4,6 @@ using SaltoNorte.Domain.Repositories;
 
 namespace SaltoNorte.Application
 {
-    public record UsuarioAutenticado(
-        int CuentaId,
-        string NombreUsuario,
-        RolUsuario Rol,
-        int? SocioId);
-
     public class ValidarCredenciales
     {
         private readonly IRepositorioCuentasUsuario _repositorio;

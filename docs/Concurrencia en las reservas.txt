@@ -1,0 +1,15 @@
+¿Qué pasa si dos socios reservan la misma cancha a la vez?
+
+Supongamos que Ana y Bruno quieren jugar mañana de seis a siete. Los dos consultan los horarios, ven que la cancha está libre y hacen la reserva casi al mismo tiempo. Los dos vieron información correcta cuando consultaron. El problema aparece al guardar los pedidos, porque hay un solo turno disponible.
+
+En Salto Norte, la disponibilidad se vuelve a comprobar cuando el socio pide la reserva. La clase AltaReservaSql abre una transacción en SQL Server y busca las reservas que podrían coincidir con ese turno. Con esos datos, ServicioDeReservas comprueba si la cancha sigue libre. Si se cumplen las condiciones, la reserva se guarda en estado PendienteDePago y se confirma la transacción.
+
+La decisión fue hacer la consulta y el guardado dentro de la misma transacción, con el nivel de aislamiento Serializable. Si fueran pasos independientes, Bruno podría consultar la cancha justo después de Ana, mientras el pedido de ella todavía se está guardando. Al mantener ambos pasos juntos, solo uno de los dos pedidos puede quedarse con el turno.
+
+Si la reserva de Ana queda guardada, la API responde 201 Created. Si el pedido de Bruno encuentra la cancha ocupada, recibe 409 Conflict y puede consultar otro horario. También puede pasar que las dos operaciones queden esperando una a la otra. En ese caso, SQL Server cancela una de ellas con el error 1205. La aplicación reconoce ese error y también responde 409 Conflict.
+
+¿Cómo se comprobó?
+
+La prueba Crear_DosSociosEnLaMismaFranja_PersisteUnaSolaReserva reproduce el ejemplo en una base temporal de SQL Server. Crea a Ana, a Bruno y a la cancha. Cada socio intenta reservar el mismo turno desde su propio contexto de base de datos. La prueba espera a que ambos estén listos antes de darles la salida.
+
+Cualquiera de los dos puede quedarse con la cancha. La prueba comprueba que uno reciba un identificador de reserva y que el otro intento termine en conflicto. Por último, abre un tercer contexto y consulta qué quedó guardado: debe haber una sola reserva, a nombre del socio que recibió el identificador, para la cancha y el horario que pidió, en estado PendienteDePago.

@@ -3,12 +3,6 @@ using SaltoNorte.Domain.Repositories;
 
 namespace SaltoNorte.Application
 {
-    public record SolicitudAltaEspacio(
-        string Nombre,
-        int Capacidad,
-        string Tipo,
-        int? PadreId);
-
     public class CrearEspacio
     {
         private readonly IRepositorioEspacios _repositorio;
