@@ -9,6 +9,9 @@ using SaltoNorte.Domain.Repositories;
 using SaltoNorte.Infrastructure.BaseDeDatos;
 using SaltoNorte.Infrastructure.Repositorios;
 using SaltoNorte.WebApi;
+using System.Net;
+using System.Net.Mail;
+using SaltoNorte.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -61,6 +64,61 @@ builder.Services.AddScoped<CrearEspacio>();
 builder.Services.AddScoped<ActualizarEstadoEspacio>();
 
 builder.Services.AddScoped<ConsultarReservasDeSocio>();
+
+builder.Services.AddScoped<SmtpClient>(servicios =>
+{
+    var entorno = servicios.GetRequiredService<IHostEnvironment>();
+    var configuracion = servicios.GetRequiredService<IConfiguration>();
+
+    if (entorno.IsDevelopment())
+    {
+        string carpeta = Path.Combine(
+            Path.GetTempPath(),
+            "SaltoNorte",
+            "Correos");
+
+        Directory.CreateDirectory(carpeta);
+
+        return new SmtpClient
+        {
+            DeliveryMethod = SmtpDeliveryMethod.SpecifiedPickupDirectory,
+            PickupDirectoryLocation = carpeta
+        };
+    }
+
+    string servidor = configuracion["Correo:Servidor"]
+        ?? throw new InvalidOperationException("Falta configurar Correo:Servidor.");
+
+    var cliente = new SmtpClient(
+        servidor,
+        configuracion.GetValue<int?>("Correo:Puerto") ?? 587)
+    {
+        DeliveryMethod = SmtpDeliveryMethod.Network,
+        EnableSsl = true,
+        Timeout = 10000
+    };
+
+    string? usuario = configuracion["Correo:Usuario"];
+
+    if (!string.IsNullOrWhiteSpace(usuario))
+    {
+        cliente.Credentials = new NetworkCredential(
+            usuario,
+            configuracion["Correo:Password"]);
+    }
+
+    return cliente;
+});
+
+builder.Services.AddScoped<ObservadorReserva>(servicios =>
+{
+    var configuracion = servicios.GetRequiredService<IConfiguration>();
+
+    return new AvisadorReservaPorCorreo(
+        servicios.GetRequiredService<IRepositorioSocios>(),
+        () => servicios.GetRequiredService<SmtpClient>(),
+        configuracion["Correo:Remitente"] ?? "reservas@saltonorte.example");
+});
 
 builder.Services.AddScoped<PublicadorEventosReserva>(servicios =>
 {
