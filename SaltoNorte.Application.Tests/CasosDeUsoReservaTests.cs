@@ -94,6 +94,15 @@ namespace SaltoNorte.Application.Tests
                 return reservaId == _reserva.Id ? _reserva : null;
             }
 
+            public IReadOnlyList<Reserva> ListarPorSocio(int socioId, int pagina, int cantidad)
+            {
+                if (_reserva.Socio.Id == socioId && pagina == 1 && cantidad > 0)
+                {
+                    return new[] { _reserva };
+                }
+
+                return Array.Empty<Reserva>();
+            }
             public void GuardarCambios(Reserva reserva)
             {
                 _pasos.Add("Guardar");

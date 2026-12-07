@@ -16,6 +16,40 @@ namespace SaltoNorte.WebApi.Controllers
             _confirmarPago = confirmarPago;
         }
 
+        [HttpGet("mias")]
+        [Authorize(Roles = nameof(RolUsuario.Socio))]
+        [ProducesResponseType(typeof(IReadOnlyList<ReservaListadoDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public ActionResult<IReadOnlyList<ReservaListadoDto>> ListarMias(
+            [FromServices] ConsultarReservasDeSocio consulta,
+            [FromQuery] int pagina = 1,
+            [FromQuery] int cantidad = 10)
+        {
+            string? socioIdDelToken = User.FindFirst("socioId")?.Value;
+
+            if (!int.TryParse(socioIdDelToken, out int socioId) || socioId <= 0)
+            {
+                return Forbid();
+            }
+
+            try
+            {
+                var reservas = consulta.Ejecutar(
+                    socioId, pagina, cantidad, DateTimeOffset.UtcNow);
+
+                return Ok(reservas);
+            }
+            catch (ArgumentOutOfRangeException error)
+            {
+                return Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Parámetros de paginación inválidos",
+                    detail: error.Message);
+            }
+        }
+
         [HttpPost("{reservaId:int}/cancelar")]
         [Authorize(Roles = nameof(RolUsuario.Socio))]
         [ProducesResponseType(StatusCodes.Status204NoContent)]

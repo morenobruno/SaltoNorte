@@ -4,5 +4,6 @@
     {
         Reserva? ObtenerPorId(int reservaId);
         void GuardarCambios(Reserva reserva);
+        IReadOnlyList<Reserva> ListarPorSocio(int socioId, int pagina, int cantidad);
     }
 }

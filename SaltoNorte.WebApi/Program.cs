@@ -27,6 +27,8 @@ builder.Services.AddScoped<IPasswordHasher<CuentaUsuario>, PasswordHasher<Cuenta
 builder.Services.AddScoped<ValidarCredenciales>();
 builder.Services.AddScoped<ConsultarEspacios>();
 
+builder.Services.AddScoped<ConsultarReservasDeSocio>();
+
 builder.Services.AddScoped<PublicadorEventosReserva>(servicios =>
 {
     var publicador = new PublicadorEventosReserva();
