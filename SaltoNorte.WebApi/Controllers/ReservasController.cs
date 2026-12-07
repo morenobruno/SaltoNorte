@@ -34,20 +34,22 @@ namespace SaltoNorte.WebApi.Controllers
                 return Forbid();
             }
 
-            try
-            {
-                var reservas = consulta.Ejecutar(
-                    socioId, pagina, cantidad, DateTimeOffset.UtcNow);
+            return ListarReservas(consulta, socioId, pagina, cantidad);
+        }
 
-                return Ok(reservas);
-            }
-            catch (ArgumentOutOfRangeException error)
-            {
-                return Problem(
-                    statusCode: StatusCodes.Status400BadRequest,
-                    title: "Parámetros de paginación inválidos",
-                    detail: error.Message);
-            }
+        [HttpGet("socio/{socioId:int:min(1)}")]
+        [Authorize(Roles = nameof(RolUsuario.Administrador))]
+        [ProducesResponseType(typeof(IReadOnlyList<ReservaListadoDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public ActionResult<IReadOnlyList<ReservaListadoDto>> ListarPorSocio(
+            int socioId,
+            [FromServices] ConsultarReservasDeSocio consulta,
+            [FromQuery] int pagina = 1,
+            [FromQuery] int cantidad = 10)
+        {
+            return ListarReservas(consulta, socioId, pagina, cantidad);
         }
 
         [HttpPost("{reservaId:int}/cancelar")]
@@ -127,6 +129,28 @@ namespace SaltoNorte.WebApi.Controllers
                 return Problem(
                     statusCode: StatusCodes.Status409Conflict,
                     title: "No se pudo confirmar el pago",
+                    detail: error.Message);
+            }
+        }
+
+        private ActionResult<IReadOnlyList<ReservaListadoDto>> ListarReservas(
+            ConsultarReservasDeSocio consulta,
+            int socioId,
+            int pagina,
+            int cantidad)
+        {
+            try
+            {
+                var reservas = consulta.Ejecutar(
+                    socioId, pagina, cantidad, DateTimeOffset.UtcNow);
+
+                return Ok(reservas);
+            }
+            catch (ArgumentOutOfRangeException error)
+            {
+                return Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Parámetros de paginación inválidos",
                     detail: error.Message);
             }
         }
