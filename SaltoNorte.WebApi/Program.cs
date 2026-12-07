@@ -1,14 +1,14 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using SaltoNorte.Application;
 using SaltoNorte.Domain;
 using SaltoNorte.Domain.Repositories;
 using SaltoNorte.Infrastructure.BaseDeDatos;
 using SaltoNorte.Infrastructure.Repositorios;
 using SaltoNorte.WebApi;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,10 +22,43 @@ builder.Services.AddDbContext<AppDbContext>(opciones =>
 builder.Services.AddScoped<IRepositorioReservas, RepositorioReservas>();
 builder.Services.AddScoped<IRepositorioCuentasUsuario, RepositorioCuentasUsuario>();
 builder.Services.AddScoped<IRepositorioEspacios, RepositorioEspacios>();
+builder.Services.AddScoped<IRepositorioDisponibilidad, RepositorioDisponibilidad>();
+builder.Services.AddScoped<ConsultarDisponibilidad>();
+builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+builder.Services.AddScoped<IAltaReserva, AltaReservaSql>();
+builder.Services.AddScoped<CrearReserva>();
+
+builder.Services.AddScoped<ReglaPrecio>(_ =>
+    new ReglaAltaDemanda(
+        builder.Configuration.GetValue<decimal>("Precios:RecargoAltaDemanda")));
+
+builder.Services.AddScoped<ReglaPrecio>(_ =>
+    new ReglaCategoriaSocio(
+        CategoriaSocio.Premium,
+        builder.Configuration.GetValue<decimal>("Precios:DescuentoPremium")));
+
+builder.Services.AddScoped<ReglaPrecio>(servicios =>
+{
+    var configuracion = servicios.GetRequiredService<IConfiguration>();
+
+    var promociones = configuracion
+        .GetSection("Precios:Promociones")
+        .Get<PromocionConfigurada[]>() ?? [];
+
+    return new MejorPromocion(
+        promociones.Select(promocion => promocion.CrearRegla()));
+});
+builder.Services.AddScoped<CalculadorPrecio>();
+builder.Services.AddScoped<ServicioDeReservas>();
+
+builder.Services.AddScoped<IRepositorioSocios, RepositorioSocios>();
+builder.Services.AddScoped<ActualizarMorosidadSocio>();
 
 builder.Services.AddScoped<IPasswordHasher<CuentaUsuario>, PasswordHasher<CuentaUsuario>>();
 builder.Services.AddScoped<ValidarCredenciales>();
 builder.Services.AddScoped<ConsultarEspacios>();
+builder.Services.AddScoped<CrearEspacio>();
+builder.Services.AddScoped<ActualizarEstadoEspacio>();
 
 builder.Services.AddScoped<ConsultarReservasDeSocio>();
 
@@ -78,6 +111,7 @@ builder.Services
 
 builder.Services.AddAuthorization();
 builder.Services.AddControllers();
+
 builder.Services.AddOpenApi(opciones =>
 {
     const string esquema = "SaltoNorteJwt";

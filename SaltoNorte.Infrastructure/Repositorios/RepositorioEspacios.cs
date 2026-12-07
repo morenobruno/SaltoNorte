@@ -14,6 +14,26 @@ namespace SaltoNorte.Infrastructure.Repositorios
             _contexto = contexto;
         }
 
+        public Espacio? ObtenerPorId(int espacioId)
+        {
+            return _contexto.Espacios.Find(espacioId);
+        }
+
+        public TipoEspacio? ObtenerTipoPorNombre(string nombre)
+        {
+            return _contexto.TiposEspacio.Find(nombre);
+        }
+
+        public void Agregar(Espacio espacio)
+        {
+            _contexto.Espacios.Add(espacio);
+        }
+
+        public void GuardarCambios()
+        {
+            _contexto.SaveChanges();
+        }
+
         public IReadOnlyList<Espacio> Listar(string? nombre, int pagina, int cantidad)
         {
             var consulta = _contexto.Espacios
