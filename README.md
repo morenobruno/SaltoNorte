@@ -1,12 +1,14 @@
 # Salto Norte
 
-API REST para gestionar los espacios y las reservas de un complejo deportivo. Un socio puede consultar la disponibilidad, reservar y cancelar sus propias reservas. Un administrador puede gestionar espacios y morosidad, confirmar pagos y consultar las reservas de cualquier socio.
+Salto Norte es la API que hice para el obligatorio de Diseño y Desarrollo de Aplicaciones. Sirve para llevar las reservas de un complejo deportivo. El socio puede ver qué espacios están libres, reservar una cancha y consultar o cancelar sus reservas. Desde la cuenta de administrador se pueden gestionar los espacios, confirmar pagos, marcar o liberar a un socio como moroso y consultar su historial.
 
-## Preparar el entorno local
+Para la entrega usé la rama `master` y publiqué la API en IIS. En la computadora de la demostración se puede abrir [Healthy](http://127.0.0.1:8085/health) aun con Visual Studio cerrado.
 
-Se necesita Windows, el SDK de .NET 10, SQL Server y la herramienta de Entity Framework Core 10 (`dotnet ef --version`). Para trabajar desde Visual Studio 2026, abrir `SaltoNorte.slnx` con la carga de trabajo de ASP.NET instalada. Ejecutar los comandos desde la carpeta de la solución en Developer PowerShell.
+## Preparar el proyecto por primera vez
 
-Para configurar **una instalación nueva**, el siguiente ejemplo usa LocalDB y una base llamada `SaltoNorteDemo`. Para SQL Server Express o una instancia propia, ajustar el servidor de la conexión. Los secretos de desarrollo quedan en el perfil local del usuario. Si la instalación ya tiene una clave JWT y cuentas demo, conservar sus valores.
+Trabajé en Windows con Visual Studio 2026, .NET 10 y SQL Server. Para abrir el proyecto, usá `SaltoNorte.slnx` con la carga de trabajo de ASP.NET instalada. Los comandos de esta guía se ejecutan desde la carpeta de la solución en Developer PowerShell. Podés comprobar la versión de la herramienta de Entity Framework con `dotnet ef --version`. El proyecto usa la versión 10.
+
+Para una instalación nueva, este ejemplo crea la configuración de desarrollo con LocalDB y una base llamada `SaltoNorteDemo`. Si usás SQL Server Express u otra instancia, cambiá el servidor en la cadena de conexión. Si ya tenés el proyecto configurado, conservá la clave y las contraseñas que venís usando. Estos valores se guardan en tu perfil de Windows.
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
@@ -26,7 +28,7 @@ foreach ($rol in 'Socio', 'Admin') {
 }
 ```
 
-## Crear la base y cargar los ejemplos
+Con la conexión configurada, ejecutá estos comandos para instalar las dependencias, crear la base y cargar los datos de ejemplo.
 
 ```powershell
 dotnet restore .\SaltoNorte.slnx
@@ -34,59 +36,63 @@ dotnet ef database update --project .\SaltoNorte.Infrastructure --startup-projec
 dotnet run --project .\SaltoNorte.WebApi --no-launch-profile -- --cargar-cuentas-demo
 ```
 
-La carga crea las cuentas `socio-demo` y `admin-demo`, socios de ejemplo (entre ellos uno premium y otro moroso), espacios y tres reservas para la demostración. Anotar el identificador de socio que aparece al final. Al repetir la carga se conservan los ejemplos ya creados. Las contraseñas configuradas se usan al crear las cuentas.
+La carga prepara dos cuentas, `socio-demo` y `admin-demo`, con las contraseñas que elegiste para cada rol. También deja espacios, tres reservas y socios con distintas condiciones, entre ellos uno premium y otro moroso. Guardá el identificador de socio que aparece al terminar. Te sirve para probar la consulta del administrador. Podés repetir la carga sin duplicar los ejemplos.
 
-## Ejecutar y probar en Swagger
+## Probar una reserva desde Swagger
 
 ```powershell
 dotnet run --project .\SaltoNorte.WebApi --launch-profile https
 ```
 
-El perfil HTTPS del proyecto usa `https://localhost:7112`. Con la aplicación en ejecución, abrir `/health` para comprobar que responde y `/swagger` para probarla en desarrollo.
+Con la API en marcha, abrí [Swagger](https://localhost:7112/swagger). También podés consultar [Healthy en desarrollo](https://localhost:7112/health).
 
-1. Ejecutar `POST /api/auth/login` con `nombreUsuario` y `password`. Para probar como socio, usar `socio-demo` y la contraseña elegida para ese rol.
-2. Copiar el valor de `accessToken` y pegarlo en **Authorize** en Swagger.
-3. Ejecutar `GET /api/reservas/mias?pagina=1&cantidad=10`. La API identifica al socio por el token y devuelve sus reservas con `200 OK`.
-4. Con ese mismo token, consultar `GET /api/reservas/socio/{socioId}?pagina=1&cantidad=10`, sustituyendo el identificador por el de la carga. La respuesta esperada para el rol socio es `403 Forbidden`.
-5. Iniciar sesión como `admin-demo`, reemplazar el token en Swagger y repetir la consulta por identificador. Para el socio de demostración se espera `200 OK`.
+1. En `POST /api/auth/login`, completá `nombreUsuario` con `socio-demo` y `password` con su contraseña. Copiá el `accessToken` de la respuesta y pegalo en **Authorize**.
+2. Probá `GET /api/reservas/mias?pagina=1&cantidad=10`. Deberías ver las reservas del socio con un `200 OK`. La API sabe de quién son por el token.
+3. Con esa misma sesión, probá `GET /api/reservas/socio/{socioId}?pagina=1&cantidad=10`. Reemplazá `{socioId}` por el identificador que guardaste. Se espera un `403 Forbidden` porque esa consulta es para el administrador.
+4. Iniciá sesión como `admin-demo`, cambiá el token en **Authorize** y repetí la consulta. Con un socio existente, la respuesta esperada es `200 OK`.
 
-Para demostrar la cancelación, usar la sesión del socio y una reserva propia que todavía pueda cancelarse. Ejecutar `POST /api/reservas/{reservaId}/cancelar`. La primera cancelación válida devuelve `204 No Content`; al repetirla sobre la misma reserva se espera `409 Conflict`. Esta operación cambia los datos de prueba. En desarrollo, los mensajes de correo se escriben en `%TEMP%\SaltoNorte\Correos`.
+Si querés probar una cancelación, volvé a usar el token del socio y elegí una reserva propia que se pueda cancelar. `POST /api/reservas/{reservaId}/cancelar` modifica esa reserva y devuelve `204 No Content`. Si repetís la operación con el mismo identificador, se espera un `409 Conflict`. Durante el desarrollo podés ver los avisos de correo en `%TEMP%\SaltoNorte\Correos`.
 
-## Pruebas automatizadas
+## Correr las pruebas
 
 ```powershell
 dotnet test .\SaltoNorte.slnx
 ```
 
-Las pruebas de infraestructura que usan SQL Server tienen su propia conexión a `Server=localhost` con autenticación de Windows. Requieren que esa instancia esté disponible y que el usuario pueda crear y eliminar las bases temporales de prueba, incluso si la API se ejecuta con LocalDB.
+Las pruebas de infraestructura se conectan a `Server=localhost` con autenticación de Windows, incluso si para probar la API elegiste LocalDB. Esa instancia de SQL Server tiene que estar disponible y tu usuario necesita permisos para crear y eliminar las bases temporales que usan las pruebas.
 
-[Informe de pruebas y cobertura](docs/Informe-de-cobertura.md)
+En el [informe de pruebas y cobertura](docs/Informe-de-cobertura.md) dejé los casos que se ejecutaron y el alcance de la medición.
 
-## Publicación local en IIS
+## Cómo lo publiqué en IIS
 
-La API se publicó en configuración Release desde Visual Studio. El sitio SaltoNorte usa HTTP en `127.0.0.1:8085` y apunta a `C:\inetpub\wwwroot\PublisheSaltoNorte`. Esta dirección funciona desde la PC donde está instalado IIS.
+Publiqué `SaltoNorte.WebApi` en modo **Release** desde Visual Studio. El sitio se llama `SaltoNorte`, usa `127.0.0.1:8085` y apunta a `C:\inetpub\wwwroot\PublisheSaltoNorte`. Esa dirección se abre desde la misma computadora donde está instalado IIS.
 
-1. Habilitar IIS e instalar el paquete de hospedaje de ASP.NET Core 10. Publicar el proyecto `SaltoNorte.WebApi` en una carpeta y copiar su contenido a la ruta física del sitio. En esa carpeta quedan juntos `web.config` y `SaltoNorte.WebApi.dll`.
-2. Configurar para el sitio `ConnectionStrings__SaltoNorte` con la conexión a la base SaltoNorte de la instancia local de SQL Server, y `Jwt__Clave` con una clave de firma de 32 bytes aleatorios codificada en Base64. Conservar la clave en la máquina del despliegue. Para enviar avisos por correo en este entorno también se necesita la configuración SMTP.
-3. Preparar las migraciones y las cuentas demo si se usa una base nueva. Con autenticación de Windows, SQL Server debe reconocer a `IIS APPPOOL\SaltoNorte` y darle los permisos necesarios para cada operación.
-4. Para probar el sitio, abrir `http://127.0.0.1:8085/health`, iniciar sesión con `POST /api/auth/login` y usar el token obtenido como Bearer en `GET /api/reservas/mias`.
+1. Habilitá IIS e instalá el paquete de hospedaje de ASP.NET Core 10. Desde Visual Studio, publicá la WebApi en una carpeta y copiá su contenido a la carpeta del sitio. Ahí deben quedar juntos `web.config` y `SaltoNorte.WebApi.dll`.
+2. En la configuración del sitio, asigná a `ConnectionStrings__SaltoNorte` la conexión a la base local y a `Jwt__Clave` una clave generada con 32 bytes aleatorios y codificada en Base64. Guardá esos valores en el equipo de despliegue. Para enviar correos desde ese entorno también hace falta configurar SMTP.
+3. Si la base es nueva, aplicá las migraciones y cargá las cuentas de ejemplo apuntando a esa base. En mi instalación usé autenticación de Windows y le di acceso en SQL Server a la cuenta del sitio, `IIS APPPOOL\SaltoNorte`.
+4. Abrí [Healthy en IIS](http://127.0.0.1:8085/health). Para probar los dos roles, usá las mismas rutas de login y de consulta de la sección de Swagger, ahora con la base `http://127.0.0.1:8085`. En cada consulta enviá el token del usuario correspondiente en el encabezado `Authorization: Bearer <accessToken>`.
 
-### Prueba del 7 de diciembre de 2026
+### Qué pasó en la prueba del 7 de diciembre de 2026
 
-| Operación desde IIS | Resultado observado |
-|---|---|
-| Consultar la salud de la API | HTTP 200, respuesta `Healthy` |
-| Iniciar sesión como `socio-demo` | HTTP 200, token emitido |
-| Consultar las reservas propias con ese token | HTTP 200, siete reservas |
-| Crear una reserva en una franja disponible | HTTP 201. Reserva 9 para Demo defensa - Mitad A, el 14/12/2026 de 15:00 a 16:00 (Montevideo), pendiente de pago. |
-| Consultar las reservas después del alta | HTTP 200. El socio pasó de siete a ocho reservas. La lista incluyó la reserva 9 con importe acordado de 1000. |
-| Repetir el alta para la misma cancha y horario | HTTP 409 Conflict. El total siguió en ocho y había una sola reserva en esa franja. |
-| Cancelar la reserva 9 como su titular | HTTP 204 No Content. Al volver a consultar el historial, la reserva 9 figuraba como Cancelada entre las ocho reservas. |
-| Consultar `GET /api/reservas/socio/1` con el token del socio | HTTP 403 Forbidden. La consulta por identificador está reservada al administrador. |
+Primero abrí `/health` y recibí `200 OK` con el texto `Healthy`. Entré como `socio-demo` y consulté mis reservas. Tanto el login como la consulta respondieron con `200`, y el historial tenía siete reservas.
 
-La primera alta y el primer intento de cancelación devolvieron HTTP 500. El registro de SQL Server permitió identificar los permisos que faltaban a la cuenta del sitio. Con el acceso de lectura ya configurado, se concedieron estos permisos sobre la tabla de reservas y se repitieron las operaciones:
+Al intentar guardar una reserva por primera vez recibí un `500`. Más adelante me pasó lo mismo al cancelarla. En el registro de SQL Server vi que la cuenta de IIS podía leer la tabla de reservas, pero le faltaban permisos para insertar y actualizar. Estos son los permisos que agregué en esa instalación:
 
 ```sql
 USE [SaltoNorte];
 GRANT INSERT, UPDATE ON OBJECT::dbo.Reservas TO [IIS APPPOOL\SaltoNorte];
 ```
+
+Al repetir el alta, la API respondió con `201 Created`. Se creó la reserva 9 para **Demo defensa - Mitad A**, el 14 de diciembre de 2026 de 15:00 a 16:00, hora de Montevideo. Quedó pendiente de pago, con un importe acordado de 1000. Volví a consultar el historial y ya había ocho reservas.
+
+Intenté reservar otra vez la misma cancha a la misma hora. Recibí un `409 Conflict` y el total siguió en ocho. Después cancelé la reserva 9 con la cuenta del socio. La respuesta fue `204 No Content` y, al consultar de nuevo, la reserva seguía en el historial con el estado **Cancelada**.
+
+Por último, con ese mismo token probé `GET /api/reservas/socio/1`. La respuesta fue `403 Forbidden`, tal como se esperaba para una cuenta de socio.
+
+
+## Documentos de la entrega
+
+- [Informe de decisiones y diagramas](<docs/SaltoNorte Informe-Desiciones de diseno.pdf>)
+- [Revisión OWASP](<docs/Checklist-OWASP.md>)
+- [Autoevaluación](<docs/Autoevaluacion individual.md>)
+- [Registro de uso de IA](<IA.md>)
